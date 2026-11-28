@@ -1,80 +1,131 @@
 #include <bits/stdc++.h>
 using namespace std; 
 
-const long long INF = numeric_limits<long long>::max() / 4;
+typedef long long ll; 
+
+//===============
+
+// const int INF = 1e9; 
+// const int INF = INT_MAX; 
+
+// const ll LINF = 1e18; 
+// const ll LINF = LLONG_MAX; 
+
+//===============
+
+int n; // 노드의 갯수
+int m; // 엣지의 갯수
+
+int s, e; // start ---(flow)---> end
+
+// 전제: 입력이 행복하게 0-based로 잘 들어옴
 
 struct Edge {
     int to; 
-    int rev; 
-    long long cap; 
-};  
+    int revIdx; 
+    ll cap; 
+}; 
 
-// adj[v] has many edges 
-vector<vector<Edge>> adj;
+vector<vector<Edge>> adj; 
 
-// new edge u --(c)--> v
-void append(int u, int v, long long c){
+void append(int start, int end, ll cap){
 
-    // consider self-loop
-    if(u == v) return; 
+    // 자기 자신으로 가는 간선은 무시
+    if (start == end) return;   
 
-    Edge fwd = {v, (int)adj[v].size(), c}; 
-    Edge bwd = {u, (int)adj[u].size(), 0}; 
+    int startIdx = adj[start].size(); 
+    int endIdx   = adj[end].size(); 
 
-    adj[u].push_back(fwd); 
-    adj[v].push_back(bwd); 
+    adj[start].push_back({end, endIdx, cap}); 
+    adj[end].push_back({start, startIdx, 0}); 
 }
 
-// vertices, edges
-int n, m; 
+//===============
 
-// start, finish
-int s, t; 
+bool bfs(vector<int> &parent, vector<int> &parentEdge){
 
-bool bfs(vector<pair<int, int>> &parent){
+    // 부모 노드 초기화 
+    parent.assign(n+5, -1); 
+    parent[s] = s;
 
-    // in u --(idx)--> v connection
-    // parent[v] saves {u, idx}
+    // 부모 엣지 초기화 
+    parentEdge.assign(n+5, -1);
 
-    parent.assign(n, {-1, -1}); 
+    // queue 초기화
     queue<int> q; 
-
     q.push(s); 
-    parent[s] = {s, -1}; 
 
+    // BFS 돌리기 
     while(!q.empty()){
 
+        // 원소 제거 
         int from = q.front(); 
         q.pop(); 
 
-        for(int i=0;i<adj[from].size();i++){
+        // 경로 탐색 
+        for(auto [to, revIdx, cap]: adj[from]){
 
-            Edge e = adj[from][i]; 
+            // cap > 0
+            if (!cap) continue; 
 
-            // already visited
-            if(parent[e.to].first != -1){
-                continue; 
-            }
-
-            // no extra capacity
-            if(e.cap <= 0){
-                continue; 
-            }
-
-            parent[e.to] = {from, i}; 
-
-            // arrived finishing point
-            if (e.to == t){
+            // 이미 방문했음
+            if (parent[to] != -1) continue; 
+            
+            // BFS를 계속 이어간다
+            parent    [to] = from; 
+            parentEdge[to] = adj[to][revIdx].revIdx; 
+            q.push(to); 
+        
+            if (to == e){
                 return true; 
             }
-
-            q.push(e.to); 
+        
         }
+    
+    }
+    return false; 
+}
 
+ll getFlow(vector<int> &parent, vector<int> &parentEdge){
+
+    ll flow = LLONG_MAX; 
+
+    int to = e; 
+
+    while(to != s){
+    
+        int from = parent    [to]; 
+        int idx  = parentEdge[to]; 
+
+        flow = min(
+            flow, 
+            adj[from][idx].cap 
+        ); 
+
+        to = from; 
+    }
+    return flow; 
+}
+
+ll exhaustFlow(vector<int> &parent, vector<int> &parentEdge){
+
+    ll flow = getFlow(parent, parentEdge); 
+
+    int to = e; 
+
+    while(to != s){
+    
+        int from = parent    [to]; 
+        int idx  = parentEdge[to]; 
+        int revIdx = adj[from][idx].revIdx; 
+
+        adj[from][idx] .cap -= flow; 
+        adj[to][revIdx].cap += flow; 
+
+        to = from; 
     }
 
-    return false; 
-    
+    return flow; 
 }
 
 int main(){
@@ -82,70 +133,28 @@ int main(){
     scanf("%d %d", &n, &m); 
     adj.assign(n, {}); 
 
-    scanf("%d %d", &s, &t); 
-    // 1-based
-    --s, --t; 
+    scanf("%d %d", &s, &e); 
 
     for(int i=0;i<m;i++){
 
-        int u, v; 
-        long long c; 
-        scanf("%d %d %lld", &u, &v, &c); 
+        int start, end; 
+        ll cap; 
+        scanf("%d %d %lld", &start, &end, &cap); 
 
-        // 1-based
-        --u, --v; 
-        append(u, v, c); 
+        append(start, end, cap); 
     }
 
-    long long maxFlow = 0; 
+    ll maxFlow = 0; 
 
-    vector<pair<int, int>> parent;
+    vector<int> parent; 
+    vector<int> parentEdge; 
+
+    while(bfs(parent, parentEdge)){
     
-    while(bfs(parent)){
-
-        long long flow = INF; 
-
-        // detect flow size
-        for(int to = t; to != s; ){
-
-            auto [from, idx] = parent[to]; 
-            Edge &fwd = adj[from][idx]; 
-
-            flow = min(flow, fwd.cap); 
-
-            to = from; 
-        }
-
-        // move capacity from fwd to bwd
-        for(int to = t; to != s; ){
-
-            auto [from, idx] = parent[to]; 
-
-            // GPT recommneds me to use reference
-
-            Edge &fwd = adj[from][idx];
-            Edge &bwd = adj[to]  [fwd.rev]; 
-
-            fwd.cap -= flow; 
-            bwd.cap += flow; 
-            
-            // alternative : use pointer 
-
-            // Edge* fwd = &adj[from][idx]; 
-            // Edge* bwd = &adj[to]  [fwd->rev]; 
-
-            // fwd->cap -= flow; 
-            // bwd->cap += flow; 
-
-            to = from; 
-        }
-
-        maxFlow += flow; 
+        maxFlow += exhaustFlow(parent, parentEdge); 
+    
     }
 
-
-    printf("%lld", maxFlow); 
-
-    // adj represents final residual graph
+    printf("%lld\n", maxFlow); 
 
 }
