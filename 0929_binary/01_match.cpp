@@ -1,29 +1,35 @@
 #include <bits/stdc++.h>
 using namespace std; 
 
-int n, m; 
+typedef long long ll; 
 
-// from left
-vector<vector<int>> adj; 
+int n; // 사람
+int m; // 회사 
 
-// from right
-vector<int> match; 
-vector<bool> visited; 
+vector<vector<int>> canWork; // 사람 -> [회사1, 회사2, ...]
 
-bool dfs(int u){
+vector<int> employee;    // 회사 -> 사람 
+vector<bool> visited;     // 회사 -> bool 
 
-    for(auto v : adj[u]){
+bool findJob(int person){
 
-        if (visited[v]){
+    for (auto company: canWork[person]){
+
+        // 이미 방문한 company인가? 
+        if (visited[company]){
             continue; 
         }
+        visited[company] = true; 
 
-        visited[v] = true; 
+        // 아무도 없음 
+        if(employee[company] == -1){
+            employee[company] = person; 
+            return true; 
+        }
 
-        if (match[v] == -1 
-            || dfs(match[v]))
-        {
-            match[v] = u; 
+        // 내쫒기 성공
+        if(findJob(employee[company])){
+            employee[company] = person; 
             return true; 
         }
     }
@@ -34,38 +40,37 @@ bool dfs(int u){
 int main(){
 
     scanf("%d %d", &n, &m); 
-    adj.assign(n, {}); 
+    canWork.assign(n, {}); 
 
     int e; 
     scanf("%d", &e); 
 
     for(int i=0;i<e;i++){
-
-        int u, v; 
-        scanf("%d %d", &u, &v); 
+    
+        int person, company; 
+        scanf("%d %d", &person, &company); 
 
         // 1-based
-        --u, --v; 
+        person--, company--; 
 
-        adj[u].push_back(v); 
+        canWork[person].push_back(company); 
     }
 
-    // graph construction completed
+    employee.assign(m, -1); 
 
-    match.assign(m, -1); 
+    int hiredCount = 0; 
 
-    int answer = 0; 
-
-    for(int u=0;u<n;u++){
-
+    for(int person=0; person<n; person++){
+    
         visited.assign(m, false); 
 
-        if (dfs(u)){
-            ++answer; 
+        if (findJob(person)) {
+            hiredCount++; 
         }
+
     }
 
-    printf("%d\n", answer); 
+    printf("%d\n", hiredCount); 
 
 }
 
